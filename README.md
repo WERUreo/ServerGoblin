@@ -10,6 +10,8 @@ As I worked through these challenges, ideas for simplifying the process naturall
 
 Investigating server performance issues and an out-of-memory crash also highlighted the difficulty of manually correlating game logs, container metrics, operating system diagnostics, and player activity. Understanding what happened often required gathering information from several independent sources.
 
+A subsequent authentication failure involving Epic Online Services revealed another important challenge: a game server can remain operational at the infrastructure level while players are unable to connect. Detecting this kind of application-level degradation requires more than traditional infrastructure monitoring.
+
 The natural progression to doing hard things is to create something to make the hard things easier.
 
 ServerGoblin is my attempt to do exactly that.
@@ -39,6 +41,11 @@ Development will initially focus on read-only observability and diagnostics befo
 - Server discovery and version-aware configuration and mod inventories.
 - Historical and continuous game log collection.
 - Server health and performance monitoring.
+- Multidimensional application health and player accessibility monitoring.
+- External dependency and authentication monitoring.
+- Persistent application degradation detection.
+- Incident escalation, notification deduplication, and recovery tracking.
+- Application health timelines and error frequency graphs.
 - Player activity and session tracking.
 - Crash and out-of-memory incident detection.
 - Correlation of game events, system diagnostics, and resource utilization.
@@ -50,6 +57,7 @@ Development will initially focus on read-only observability and diagnostics befo
 ### Server Management
 
 - Server startup, graceful shutdown, and restart operations.
+- Application readiness and functional recovery verification following server operations.
 - Backup creation, verification, and recovery.
 - Game and mod update planning and verification.
 - Rollback and recovery workflows.
@@ -103,6 +111,10 @@ Technical investigations into future integrations may occur earlier when they in
 ## Development Principles
 
 - Prioritize observation and understanding before automation.
+- Distinguish a running server from a healthy, accessible service.
+- Evaluate application errors in the context of their operations and outcomes.
+- Require positive evidence of recovery rather than relying on the absence of errors.
+- Require explicit administrator approval for automated remediation policies.
 - Distinguish verified findings from correlations and hypotheses.
 - Preserve evidence and its source provenance.
 - Treat game, overhaul, and mod versions as important diagnostic context.
