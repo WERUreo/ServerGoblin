@@ -99,11 +99,15 @@ Parsers transform source-specific information into structured domain models and 
 
 Parsing should account for game and overhaul versions, preserve source provenance, and handle malformed or unrecognized input without unnecessarily interrupting collection.
 
+Authentication, session, and authorization events should retain operation context and outcomes. Log severity alone must not determine diagnostic severity; subsequent successful outcomes may clarify apparently severe messages.
+
 Unrecognized information should remain available for future analysis where practical.
 
 ### Persistence and Evidence Storage
 
 Persistent storage should support historical queries, incident reconstruction, collection checkpoints, and diagnostic analysis.
+
+Health observations, dependency history, incident state, and notification state should persist across restarts and remain associated with their original runtime context.
 
 Original evidence and normalized records serve different purposes and should be managed accordingly.
 
@@ -117,7 +121,8 @@ Retention policies should account for available storage, diagnostic usefulness, 
 
 Shared application services provide capabilities such as:
 
-- Server discovery and status queries.
+- Server discovery and multidimensional status queries.
+- External dependency status and health history.
 - Historical log searches.
 - Configuration and version inventories.
 - Performance history.
@@ -205,6 +210,7 @@ Relevant context may include:
 - In-game time, where applicable.
 - Game and overhaul versions.
 - Event categories and structured payloads.
+- Dependency, subsystem, operation, outcome, error code, correlation identifier, and affected capability, where applicable.
 - Source identifiers and original record locations.
 - Parser versions.
 - World identities and spatial coordinates.
@@ -229,6 +235,20 @@ Historical queries should be bounded and partitioned when necessary. Missing dat
 
 Game-specific metrics may be exposed to Prometheus where appropriate.
 
+## Application Health Assessment
+
+Health assessments must distinguish infrastructure availability, container and process execution, game application functionality, external dependency functionality, and player accessibility. A running process does not establish application readiness or player accessibility.
+
+Each dimension should retain supporting evidence, observation timestamps, freshness, affected capabilities, and uncertainty. Assessments should distinguish healthy, starting, degraded, unavailable, offline, and unknown conditions where applicable. Exact state representations remain an implementation decision. Missing or stale evidence must not imply healthy operation.
+
+### External Dependencies
+
+External services such as Epic Online Services and Steam should be assessed independently. Observations should distinguish authentication, token renewal, session registration, and authorization operations, retaining outcomes, error codes, HTTP status, and correlation identifiers where available.
+
+Expected periodic successes and missing expected events should inform degradation detection. Expectations must be configurable and account for collection gaps and runtime boundaries.
+
+Locally observed dependency failures must remain distinct from independently verified provider-wide service status.
+
 ## Incident Detection and Correlation
 
 Incident analysis should combine relevant evidence from game logs, resource measurements, container lifecycle information, operating system diagnostics, and player activity.
@@ -243,6 +263,24 @@ Temporal correlation should be presented as correlation rather than proof of cau
 
 Incomplete incident histories should remain identifiable as incomplete.
 
+Incident detection must include application degradation as well as crashes and resource exhaustion. Repeated related failures should contribute to an existing incident rather than create independent incidents for every error.
+
+Incident histories should distinguish initial observed failure, detection, persistent degradation, confirmed player impact, remediation attempts, and verified recovery. Not every incident will include every stage. Transient failures should be distinguishable from persistent degradation, and player impact must not be inferred solely from dependency errors.
+
+Recovery requires positive evidence of restored affected functionality. A restart, silence in logs, or a collection interruption is not sufficient evidence of recovery. Incident state and evidence must survive collector and game server restarts.
+
+### Alerting
+
+Alerting should support configurable thresholds, deduplication, escalation, cooldowns, reminders, and verified recovery notifications. Existing Prometheus, Grafana, and Discord notification infrastructure should be reused where practical. Exported metric labels must have bounded cardinality and exclude sensitive identifiers.
+
+Detection and notification must remain separate from remediation. Automatic restarts or other remediation require an explicitly authorized administrator policy; authentication controls must not be bypassed.
+
+### Operational Readiness and Recovery
+
+Later server management workflows should verify application readiness and affected functionality after administrative operations, including updates and rollback. Authentication, application readiness, and player accessibility should be assessed separately. Verification must distinguish success, failure, and insufficient evidence, and must not trigger uncontrolled remediation loops.
+
+Read-only recovery observation belongs to continuous observability; administrative recovery workflows belong to later management milestones.
+
 ## Visualization and Spatial Analysis
 
 Diagnostic visualization should consume normalized datasets provided by shared application services.
@@ -250,9 +288,12 @@ Diagnostic visualization should consume normalized datasets provided by shared a
 The read-only diagnostics MVP should include:
 
 - Correlated performance graphs.
-- Incident timelines.
+- Incident and application health timelines.
+- Error frequency graphs grouped by subsystem and error type, with time filtering and alignment to incident and player activity.
 - Player activity overlays.
 - Basic coordinate-based event visualization.
+
+Reliability measurements may include time to detection, notification, remediation, and verified recovery, recurrence, and player impact duration when sufficient evidence exists. Unknown boundaries must remain explicit.
 
 Graphs should preserve measurement units, timestamp alignment, and missing-data semantics.
 
@@ -268,6 +309,8 @@ ServerGoblin should support both human-readable diagnostic reports and structure
 
 Exports should provide relevant diagnostic context, source provenance, timestamps, version information, and known limitations.
 
+Incident exports should include relevant health transitions, dependency observations, escalation history, and recovery evidence, with uncertainty and evidence gaps documented.
+
 Sensitive information must be identified and redacted before evidence is shared externally.
 
 Export capabilities should remain available through the CLI independently of future graphical interfaces.
@@ -278,7 +321,7 @@ A read-only Model Context Protocol integration is planned for AI-assisted diagno
 
 MCP tools should consume the same application services used by other interfaces.
 
-Potential capabilities include server status queries, historical log searches, performance history, player sessions, crash history, and incident reports.
+Potential capabilities include multidimensional server status, dependency status, historical log searches, performance history, player sessions, generalized incident history with filters, incident reports, incident comparisons, and operation history.
 
 MCP access must be authenticated, explicitly scoped, auditable, and bounded.
 
@@ -303,6 +346,8 @@ Original production evidence must remain private and outside the public reposito
 Sanitized derivatives and synthetic fixtures may be committed to the repository when appropriate.
 
 Fixtures should preserve relevant behavior, expected results, version context, and documented limitations without exposing sensitive server or player information.
+
+Application health regression fixtures should include sanitized INC-003 evidence covering successful periodic renewals, token renewal failure, recurring authentication errors, rejected player access despite successful Steam authentication, graceful restart, contextual error messages followed by successful login, registration, authorization, and player spawn. Synthetic cases should cover transient failures, no player activity, healthy public provider status with local failure, unsuccessful restart, verified recovery, evidence gaps, duplicate and out-of-order events, and consistent redaction.
 
 Integration tests should use isolated or disposable environments.
 
@@ -335,11 +380,11 @@ Additional technologies and dependencies will be evaluated and introduced as req
 Architecture will evolve alongside the development roadmap.
 
 - M0 establishes the project foundation.
-- M1 introduces discovery and offline analysis.
-- M2 introduces continuous observability and persistent history.
-- M3 introduces incident diagnostics and visualization.
-- M4 introduces server lifecycle and recovery operations.
-- M5 introduces update management.
+- M1 introduces discovery and offline analysis, health domain models, and authentication event parsing.
+- M2 introduces continuous observability and persistent history, dependency tracking, persistent degradation detection, and alerting.
+- M3 introduces incident diagnostics and visualization, health timelines, reliability analysis, and evidence exports.
+- M4 introduces server lifecycle and recovery operations, including readiness and functional recovery verification.
+- M5 introduces update management, including post-update health verification and rollback.
 
 The read-only diagnostics MVP concludes with M3. The initial server management MVP concludes with M5.
 
