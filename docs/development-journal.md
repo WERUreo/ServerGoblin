@@ -187,3 +187,33 @@ The Goblin has become a detective.
 - Complete the project foundation milestone.
 - Begin implementing server discovery and offline diagnostic analysis.
 - Develop sanitized test fixtures from the preserved diagnostic evidence.
+
+## December 13, 2026 — The Goblin Learns That Running Isn't Healthy
+
+Just when I thought I had a better understanding of what constitutes a healthy game server, Poor Life Choices provided another learning opportunity.
+
+On December 12, the server experienced an Epic Online Services authentication renewal failure. Despite the game server process continuing to run and the infrastructure monitoring reporting no alerts, players were eventually unable to connect.
+
+The initial authentication failure was followed by approximately four hours and forty minutes of recurring authentication errors. A graceful shutdown and restart restored authentication, server registration, and player connectivity.
+
+This incident exposed a significant limitation of relying solely on infrastructure monitoring: a running server is not necessarily a functioning server.
+
+As a result, the scope of ServerGoblin's observability capabilities has expanded to include several independent dimensions of server health:
+
+- Infrastructure availability.
+- Container and process health.
+- Game application functionality.
+- External dependency health.
+- Player accessibility.
+
+We also identified requirements for detecting persistent application degradation, correlating authentication failures with player impact, avoiding repetitive incident notifications, and requiring positive evidence of recovery.
+
+The incident was documented as INC-003. Original diagnostic evidence was preserved privately, bringing the evidence archive to 78 files, with checksum-verified copies on both the server and my Mac.
+
+This evidence will eventually contribute to sanitized regression test fixtures, allowing ServerGoblin to be tested against actual failure scenarios without requiring access to a production server.
+
+The README and architecture documentation have been updated to reflect these requirements. The existing milestone structure and MVP boundaries remain unchanged.
+
+One of the interesting aspects of developing ServerGoblin is that its requirements are emerging from actual server administration experiences rather than hypothetical scenarios. Every new incident provides another opportunity to understand what the application needs to do and, just as importantly, what assumptions it should avoid making.
+
+Apparently, Poor Life Choices is also a software requirements discovery platform.
