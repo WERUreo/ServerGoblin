@@ -217,3 +217,138 @@ The README and architecture documentation have been updated to reflect these req
 One of the interesting aspects of developing ServerGoblin is that its requirements are emerging from actual server administration experiences rather than hypothetical scenarios. Every new incident provides another opportunity to understand what the application needs to do and, just as importantly, what assumptions it should avoid making.
 
 Apparently, Poor Life Choices is also a software requirements discovery platform.
+
+## December 18, 2026 — The Goblin Survives the Blood Moon
+
+### Two Very Different Stress Tests
+
+Last night, a friend and I decided to put our horde base to the test. With a manually scheduled Blood Moon on in-game day 93, we finally had an excuse to see how Poor Life Choices would handle sustained combat with The Hollow.
+
+The interesting part is that the evening had already provided another test without us realizing it. A new friend joined the server, several of us were playing in different parts of the world, and we experienced considerable lag.
+
+When we examined the logs afterward, the two sessions told very different stories.
+
+Both took place on 7 Days to Die V3.5 (b16), The Hollow v38.4.17c, and the same running dedicated server with a 10 GiB Docker memory limit.
+
+### The Accidental Multiplayer Stress Test
+
+The following times are Eastern Standard Time, spanning the evening of December 17 into the early morning of December 18.
+
+| Time (Dec. 17) | Observed activity |
+|---|---|
+| 10:30 PM | A new player begins connecting while I am playing alone. |
+| 10:31–10:35 PM | The server prepares and transmits approximately 61 MiB of world data to the new client. |
+| 10:36–10:38 PM | Two friends enter the world, including the new player, bringing the active player count to three. |
+| 10:51 PM | Server simulation FPS falls to a sampled low of 4.33. |
+| 11:02 PM | The managed heap increases by nearly a gigabyte in 30 seconds. |
+| 11:05 PM | A fourth player joins. |
+| 11:18 PM | The container establishes a new lifetime memory high-water mark of 8.90 GiB. |
+| 11:22–11:24 PM | Two players disconnect. |
+| 11:30 PM | Physical memory usage drops substantially; one of the players reconnects. |
+
+The new player's initial spawn was approximately 1.7 km from another player's position. Meanwhile, I was exploring a different area in the snow biome. Two other players were travelling together in a Hollow Hauler.
+
+Before the new player's connection attempt, the game reported 646 chunk instances. That number rose to 1,148 shortly after he spawned and eventually reached 1,220. These are the game's instantiated chunk counts, not necessarily the number of unique terrain chunks currently visible to players.
+
+What caught our attention was the following 30-second interval, which occurred while three players were active:
+
+| Measurement | 11:02:10 PM | 11:02:40 PM |
+|---|---:|---:|
+| Managed heap | 3,381.1 MiB | 4,360.3 MiB |
+| Process RSS | 6,543.9 MiB | 7,429.0 MiB |
+| Chunk instances | 1,182 | 1,182 |
+| Active enemies | 28 | 30 |
+| World entities | 44 | 45 |
+
+The estimated managed heap increased by 979.2 MiB, with a corresponding increase of 885.1 MiB in resident memory. Neither the sampled chunk count nor the active enemy count increased significantly.
+
+The surrounding logs captured vehicle placement and movement, terrain alignment warnings, cache and sleeper activity, and a forage plant placement operation. We cannot attribute the allocation to any one of those activities. The log records events, not individual allocation stacks, and the measurements do not capture every change that occurred between samples.
+
+By 11:18 PM, the container's lifetime memory peak had reached 8.90 GiB. The highest regularly sampled total during the evening was approximately 8.86 GiB. Neither value represents Docker's cache-adjusted memory display.
+
+### The Blood Moon
+
+A little later, my friend and I deliberately started a Blood Moon. Shortly beforehand, I had fought a 69-enemy Herd with the recently reduced herd-size setting of 50%. The Herd was broken after five minutes and 23 seconds, and the lowest sampled server FPS during it was 17.90.
+
+The Blood Moon itself was another matter.
+
+It started at 12:51:16 AM EST and ended at 1:11:01 AM, lasting nineteen minutes and forty-five seconds. The Hollow reported a combined party game stage of 371, a 2.04× wave multiplier, and a simultaneous Blood Moon enemy limit of 24 compared with the calculated vanilla limit of 16.
+
+The attack came in three waves with changing attack fronts. The game recorded 488 main Blood Moon spawn entries (183, 186, and 119 per wave), evenly targeted between the two players. The mod's summary reported 487 spawns, a minor discrepancy that should be preserved rather than silently reconciled.
+
+There were also 119 climbers dispatched in 35 groups by The Hollow's separate climber system.
+
+Together, we recorded 576 player-credited entity kills during the Blood Moon and another 33 during the immediate morning cleanup, for 609 total. That included 94 spider zombies, 38 wererats, 21 skeletons, 19 special infected, 17 demons, and two legendary zombies. These are counts derived from kill records, not an exact total of spawned Blood Moon enemies; other systems also contributed enemies.
+
+Both of us survived without dying.
+
+So did the server.
+
+### A Tale of Two Workloads
+
+| Metric | Earlier multiplayer session | Blood Moon |
+|---|---:|---:|
+| Maximum active players | 4 | 2 |
+| Peak sampled chunk instances | 1,220 | 917 |
+| Peak sampled active enemies | 65 | 47 |
+| Lowest sampled server FPS | 4.33 | 6.78 |
+| Peak sampled managed heap | 4.59 GiB | 2.59 GiB |
+| Peak sampled container memory | 8.86 GiB | 6.84 GiB |
+| Memory-limit hits or OOM events | 0 | 0 |
+
+The Blood Moon was certainly demanding. Average sampled server FPS fell from 19.10 in the ten minutes before the event to 9.50 during it, and the number of world entities rose as high as 189.
+
+However, the instantiated chunk count remained at 917 throughout the event. The server returned to 19.49 FPS within one minute of the Blood Moon ending, and the enemy count reached zero shortly afterward.
+
+Container memory rose from 6.41 GiB just before the event to a sampled peak of 6.84 GiB during it. By the time we collected the evidence, while both players were still online, it was 6.92 GiB, including approximately 1.30 GiB of filesystem cache. Docker Stats reported a cache-adjusted usage of 56.12% at capture time.
+
+The combat workload degraded simulation performance, but it did not cause the same level of memory growth as the earlier distributed multiplayer session. The evidence is consistent with a heavier simulation workload during combat, although we have no continuous CPU measurements to establish the specific bottleneck.
+
+### Operation RAM Forensics: The Memory That Wouldn't Leave
+
+The earlier multiplayer session also reproduced something we have seen in previous investigations: managed heap usage can fall substantially without a corresponding immediate decrease in process RSS.
+
+| Time (Dec. 17) | Managed heap | Process RSS |
+|---|---:|---:|
+| 11:22:32 PM | 4.44 GiB | 7.57 GiB |
+| 11:23:04 PM | 2.15 GiB | 7.57 GiB |
+| 11:25:12 PM | 2.06 GiB | 7.57 GiB |
+| 11:30:24 PM | 2.58 GiB | 6.12 GiB |
+
+After the first player disconnected, the managed heap fell by approximately 2.3 GiB between consecutive game telemetry samples. Resident memory remained essentially unchanged. Several minutes later, during a sequence that also included another disconnect and reconnect, the process's resident memory footprint decreased by approximately 1.45 GiB.
+
+This distinction matters. The disappearance of managed allocations does not necessarily mean their backing pages have been returned to the operating system. Likewise, an elevated RSS measurement after a garbage collection does not by itself establish a memory leak.
+
+We have not identified the precise mechanism behind the delayed reduction, but we now have another documented example of the behavior.
+
+For this investigation, our independent memory collector provided approximately 30-second samples of process RSS, cgroup memory usage, anonymous memory, filesystem cache, memory pressure, and memory-limit events. It allowed us to correlate the operating system's view of the process with the game's own telemetry without instrumenting or modifying the game.
+
+### What This Means for ServerGoblin
+
+My working hypothesis is that distributed player activity, particularly exploration and movement through separate parts of the world, deserves at least as much attention as large combat encounters when investigating memory growth.
+
+The comparison is not a controlled single-variable experiment. Player count, locations, travel, and gameplay activities differed, and memory behavior can depend on prior allocations. The results do not establish that a particular mod, vehicle, world-loading operation, or player caused the spike.
+
+They do, however, provide a useful set of real-world requirements for ServerGoblin:
+
+- Correlate game logs and operating-system telemetry on a common timeline, including across midnight, player sessions, and server restarts.
+- Distinguish managed heap, process RSS, total cgroup memory, anonymous memory, filesystem cache, and cache-adjusted utilization rather than treating them as interchangeable.
+- Distinguish a sampled maximum from a cumulative high-water mark.
+- Record player counts, connect and disconnect events, and relevant spatial context alongside simulation FPS and entity counts.
+- Identify abrupt changes in memory usage, correlate nearby events, and preserve the difference between observations and hypotheses.
+- Track recovery as well as degradation, including cases where simulation performance recovers before physical memory usage.
+- Generate human-readable incident and gameplay reports with exportable evidence, making it easier to compare workloads and build sanitized regression fixtures.
+
+These are capabilities for the diagnostics roadmap, not features ServerGoblin has already implemented. For now, the evidence collection and analysis remain largely manual, and the original logs and player-identifying details remain private.
+
+### Reflections
+
+The original plan was to test a horde base. Instead, we ended up with two particularly useful performance investigations in one evening.
+
+The results suggest that surviving hundreds of zombies in one place may be less demanding on memory than a group of friends simply playing the game in different places.
+
+There is still plenty we do not know, and we will need more observations before making changes based on these findings. For now, I am leaving the server configuration alone while continuing to collect evidence.
+
+Apparently, Poor Life Choices continues to live up to its name as a software requirements discovery platform.
+
+And the Goblin has survived its first documented Blood Moon stress test.
